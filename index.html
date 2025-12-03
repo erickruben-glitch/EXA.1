@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoreo y Control Bluetooth</title>
+    <style>
+        /* Estilos CSS */
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 1200px; margin: auto; background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); position: relative; } 
+        
+        /* Etiqueta de Desarrolladores */
+        #developer-tag {
+            position: absolute;
+            top: 10px; 
+            left: 20px; 
+            font-size: 0.75em; 
+            color: #6c757d; 
+            font-weight: bold;
+        }
+
+        h1, h2 { text-align: center; color: #007bff; }
+        .section { margin-top: 30px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fafafa; }
+        .sensor-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; }
+        
+        /* Termómetro visual individual */
+        .thermometer-container { 
+            padding: 15px; 
+            border: 1px solid #ccc; 
+            border-radius: 5px; 
+            background-color: #fff; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            min-height: 150px; 
+        }
+
+        .temperature-value { 
+            font-size: 2.2em; 
+            font-weight: bold; 
+            margin: 5px 0 15px 0; 
+            color: #333; 
+            order: 1; 
+            z-index: 10;
+        }
+
+        .thermometer-visual {
+            width: 25px; 
+            height: 100px; 
+            background-color: #e0e0e0;
+            border: 1px solid #999;
+            border-radius: 5px;
+            position: relative;
+            overflow: hidden; 
+            margin-bottom: 10px;
+            order: 2; 
+        }
+
+        .thermometer-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background-color: #007bff; 
+            transition: height 0.5s ease-out, background-color 0.3s; 
+        }
+
+        /* Termómetro visual general */
+        #average-temp-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            min-height: 150px;
+        }
+
+        #average-temp { 
+            font-size: 3em; 
+            color: #28a745; 
+            border: none; 
+            width: auto;
+            display: block; 
+            order: 1;
+            margin-bottom: 15px;
+        }
+
+        #general-thermometer-visual {
+            width: 40px; 
+            height: 120px;
+            background-color: #e0e0e0;
+            border: 2px solid #28a745; 
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            order: 2;
+        }
+        .general-thermometer-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background-color: #28a745; 
+            transition: height 0.5s ease-out, background-color 0.3s;
+        }
+        
+        /* [El resto de estilos de control se mantienen] */
+        .label { font-size: 1em; color: #555; min-height: 40px; }
+        .actuator-control { display: flex; justify-content: space-around; align-items: center; margin-top: 20px; }
+        .mode-selection button { padding: 10px 20px; margin: 0 5px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: background-color 0.3s; }
+        #mode-auto { background-color: #007bff; color: white; }
+        #mode-manual { background-color: #6c757d; color: white; }
+        .mode-selection .active { box-shadow: 0 0 0 3px #ffc107; }
+        .manual-buttons { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px dashed #ccc; border-radius: 5px; align-items: center; }
+        .manual-buttons button { padding: 8px 15px; width: 120px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-on { background-color: #28a745; color: white; }
+        .btn-off { background-color: #dc3545; color: white; }
+        .manual-buttons button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .status-indicator { text-align: center; margin-top: 20px; }
+        .indicator { display: inline-block; padding: 10px 20px; margin: 0 10px; border-radius: 5px; font-weight: bold; min-width: 100px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); }
+        .status-ON { background-color: #28a745; color: white; }
+        .status-OFF { background-color: #dc3545; color: white; } 
+        #connect-btn { padding: 10px 30px; font-size: 1.1em; background-color: #ffc107; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s; }
+        #connect-btn:hover { background-color: #e0b435; }
+        #connection-status { margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="developer-tag">
+        Desarrolladores: Congo, Jaja, Freire.
+    </div>
+
+    <div class="container">
+        <h1>Sistema de Monitoreo y Control BT 📱</h1>
+        
+        <div style="text-align: center; margin-bottom: 20px;">
+            <button onclick="connectBluetooth()" id="connect-btn">
+                Conectar a ESP32 por Bluetooth
+            </button>
+            <div id="connection-status" style="color: #dc3545;">Desconectado</div>
+        </div>
+
+        <div class="section">
+            <h2>Lectura Individual de Sensores Dallas</h2>
+            <div class="sensor-grid" id="sensor-readings">
+                </div>
+            
+            <hr>
+            
+            <h2>Temperatura Promedio General</h2>
+            <div id="average-temp-container">
+                <span id="average-temp">--°C</span>
+                <div id="general-thermometer-visual" class="thermometer-visual">
+                    <div class="thermometer-fill general-thermometer-fill" id="general-thermometer-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Control de Actuadores</h2>
+            
+            <div class="actuator-control">
+                <h3>Modo de Operación:</h3>
+                <div class="mode-selection">
+                    <button id="mode-auto" class="active">Automático</button>
+                    <button id="mode-manual">Manual</button>
+                </div>
+            </div>
+
+            <div class="actuator-control">
+                <div class="manual-buttons">
+                    <h4>Ventilador</h4>
+                    <button class="btn-on" id="fan-on" onclick="setManualActuator('fan', 'ON')">Encender</button>
+                    <button class="btn-off" id="fan-off" onclick="setManualActuator('fan', 'OFF')">Apagar</button>
+                </div>
+
+                <div class="manual-buttons">
+                    <h4>Calefacción</h4>
+                    <button class="btn-on" id="heat-on" onclick="setManualActuator('heat', 'ON')">Encender</button>
+                    <button class="btn-off" id="heat-off" onclick="setManualActuator('heat', 'OFF')">Apagar</button>
+                </div>
+            </div>
+
+            <div class="status-indicator">
+                <hr>
+                <h3>Estado Actual de Actuadores</h3>
+                <div class="indicator status-OFF" id="fan-status">Ventilador: OFF</div>
+                <div class="indicator status-OFF" id="heat-status">Calefacción: OFF</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Etiquetas para los sensores
+        const SENSOR_LABELS = [
+            "Motor Principal", 
+            "Cuarto de Máquinas", 
+            "Cuarto de Bombas", 
+            "Cuarto de Comunicación"
+        ];
+        
+        // Estado inicial
+        let sensorTemperatures = [0.0, 0.0, 0.0, 0.0]; 
+        let operatingMode = 'auto'; 
+        let actuatorStatus = { fan: 'OFF', heat: 'OFF' };
+        
+        // --- Web Bluetooth Variables ---
+        let device;
+        let characteristicRX; 
+        const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb'; 
+        const CHARACTERISTIC_UUID_RX = '0000ffe1-0000-1000-8000-00805f9b34fb'; 
+
+        // [Funciones Bluetooth]
+        async function connectBluetooth() {
+            try {
+                document.getElementById('connection-status').textContent = "Buscando dispositivo...";
+                document.getElementById('connection-status').style.color = "#ffc107"; 
+
+                device = await navigator.bluetooth.requestDevice({
+                    filters: [{ services: [SERVICE_UUID] }],
+                    optionalServices: [SERVICE_UUID]
+                });
+                
+                device.addEventListener('gattserverdisconnected', onDisconnected);
+
+                const server = await device.gatt.connect();
+                const primaryService = await server.getPrimaryService(SERVICE_UUID);
+
+                characteristicRX = await primaryService.getCharacteristic(CHARACTERISTIC_UUID_RX);
+                characteristicRX.addEventListener('characteristicvaluechanged', handleSensorData);
+                await characteristicRX.startNotifications();
+                
+                document.getElementById('connection-status').textContent = "¡Conectado a " + device.name + "!";
+                document.getElementById('connection-status').style.color = "#28a745"; 
+                alert("Conexión Bluetooth exitosa con el ESP32.");
+
+            } catch (error) {
+                console.error('Error al conectar Bluetooth:', error);
+                document.getElementById('connection-status').textContent = "Desconectado";
+                document.getElementById('connection-status').style.color = "#dc3545"; 
+                alert('Error de conexión. Asegúrate de que el ESP32 esté encendido y Web Bluetooth esté disponible (usa HTTPS).');
+            }
+        }
+
+        function onDisconnected(event) {
+            console.log('Dispositivo desconectado: ' + event.target.name);
+            alert('¡El ESP32 se ha desconectado!');
+            document.getElementById('connection-status').textContent = "Desconectado";
+            document.getElementById('connection-status').style.color = "#dc3545"; 
+        }
+
+        function handleSensorData(event) {
+            const value = event.target.value;
+            const decoder = new TextDecoder('utf-8');
+            const dataString = decoder.decode(value).trim();
+            
+            const temps = dataString.split(',').map(s => parseFloat(s.trim()));
+
+            if (temps.length === 4 && !temps.includes(NaN)) {
+                sensorTemperatures = temps;
+                updateSensorDisplay();
+            } else {
+                console.warn("Datos de temperatura inválidos recibidos:", dataString);
+            }
+        }
+        
+        async function sendCommand(command) {
+            if (!characteristicRX || operatingMode !== 'manual') { 
+                return;
+            }
+            try {
+                const encoder = new TextEncoder('utf-8');
+                await characteristicRX.writeValue(encoder.encode(command + '\n')); 
+                console.log('Comando enviado:', command);
+            } catch (error) {
+                console.error('Error al enviar comando:', error);
+            }
+        }
+
+        // ---------------------------------------------------
+        // 2. LÓGICA DE CONTROL (Termómetro Visual)
+        // ---------------------------------------------------
+
+        // Función para calcular el porcentaje de llenado (0-100)
+        function getFillPercentage(temp) {
+            const MIN_TEMP = 15;
+            const MAX_TEMP = 35;
+            
+            let percentage = (temp - MIN_TEMP) / (MAX_TEMP - MIN_TEMP) * 100;
+            
+            if (percentage < 0) percentage = 0;
+            if (percentage > 100) percentage = 100;
+            
+            return percentage;
+        }
+        
+        function initializeSensors() {
+            const container = document.getElementById('sensor-readings');
+            container.innerHTML = '';
+            SENSOR_LABELS.forEach((label, index) => {
+                const tempContainer = document.createElement('div');
+                tempContainer.className = 'thermometer-container';
+                tempContainer.innerHTML = `
+                    <div class="label">Sensor ${index + 1}: **${label}**</div>
+                    <div class="temperature-value" id="temp-s${index + 1}">--°C</div>
+                    
+                    <div class="thermometer-visual">
+                        <div class="thermometer-fill" id="fill-s${index + 1}" style="height: 0%; background-color: #007bff;"></div>
+                    </div>
+                `;
+                container.appendChild(tempContainer);
+            });
+            updateSensorDisplay();
+        }
+
+        function calculateAverage() {
+            const sum = sensorTemperatures.reduce((a, b) => a + b, 0);
+            return sum / sensorTemperatures.length;
+        }
+
+        function updateSensorDisplay() {
+            const average = calculateAverage();
+            
+            // 1. ACTUALIZACIÓN DE SENSORES INDIVIDUALES
+            sensorTemperatures.forEach((temp, index) => {
+                const tempElement = document.getElementById(`temp-s${index + 1}`);
+                const fillElement = document.getElementById(`fill-s${index + 1}`);
+                const percentage = getFillPercentage(temp);
+                
+                tempElement.textContent = `${temp.toFixed(1)}°C`;
+                fillElement.style.height = `${percentage}%`;
+                
+                // Lógica de cambio de color
+                let color = '#007bff'; // Azul por defecto
+                if (temp > 30) {
+                    color = '#dc3545'; // Rojo (Alto)
+                } else if (temp < 20) {
+                    color = '#17a2b8'; // Turquesa (Bajo)
+                } else {
+                    color = '#ffc107'; // Amarillo/Naranja (Medio)
+                }
+                fillElement.style.backgroundColor = color;
+            });
+
+            // 2. ACTUALIZACIÓN DE TEMPERATURA GENERAL
+            const generalFill = document.getElementById('general-thermometer-fill');
+            const generalPercentage = getFillPercentage(average);
+
+            document.getElementById('average-temp').textContent = `${average.toFixed(1)}°C`;
+            generalFill.style.height = `${generalPercentage}%`;
+            
+            // Lógica de cambio de color para la general
+            let generalColor = '#28a745'; // Verde por defecto
+            if (average > 30) {
+                generalColor = '#dc3545'; 
+            } else if (average < 20) {
+                generalColor = '#17a2b8'; 
+            }
+            generalFill.style.backgroundColor = generalColor;
+            
+            if (operatingMode === 'auto') {
+                autoControlActuators(average);
+            }
+            
+            updateActuatorStatusDisplay();
+        }
+        
+        // [El resto de las funciones se mantiene igual]
+        function autoControlActuators(temp) {
+            let fanState = 'OFF';
+            let heatState = 'OFF';
+            
+            if (temp >= 25) { 
+                fanState = 'ON';
+                heatState = 'OFF';
+            } else if (temp >= 21 && temp <= 24) { 
+                fanState = 'OFF';
+                heatState = 'OFF';
+            } else if (temp >= 15 && temp <= 20) { 
+                fanState = 'OFF';
+                heatState = 'ON';
+            }
+            
+            if (actuatorStatus.fan !== fanState) {
+                actuatorStatus.fan = fanState;
+            }
+            if (actuatorStatus.heat !== heatState) {
+                actuatorStatus.heat = heatState;
+            }
+        }
+
+        document.getElementById('mode-auto').addEventListener('click', () => setOperatingMode('auto'));
+        document.getElementById('mode-manual').addEventListener('click', () => setOperatingMode('manual'));
+
+        function setOperatingMode(mode) {
+            operatingMode = mode;
+            document.getElementById('mode-auto').classList.toggle('active', mode === 'auto');
+            document.getElementById('mode-manual').classList.toggle('active', mode === 'manual');
+            
+            toggleManualButtons(mode === 'auto'); 
+            
+            if (mode === 'auto') {
+                autoControlActuators(calculateAverage());
+            } 
+            updateActuatorStatusDisplay();
+        }
+        
+        function toggleManualButtons(disable) {
+            document.getElementById('fan-on').disabled = disable;
+            document.getElementById('fan-off').disabled = disable;
+            document.getElementById('heat-on').disabled = disable;
+            document.getElementById('heat-off').disabled = disable;
+        }
+
+        function setManualActuator(actuator, state) {
+            if (operatingMode === 'manual') {
+                actuatorStatus[actuator] = state;
+                updateActuatorStatusDisplay();
+                
+                const command = `${actuator.toUpperCase()}_${state.toUpperCase()}`;
+                sendCommand(command); 
+                
+            } else {
+                alert("Para control manual, debe seleccionar el modo 'Manual'.");
+            }
+        }
+
+        function updateActuatorStatusDisplay() {
+            const fanElement = document.getElementById('fan-status');
+            const heatElement = document.getElementById('heat-status');
+            
+            fanElement.textContent = `Ventilador: ${actuatorStatus.fan}`;
+            fanElement.className = `indicator status-${actuatorStatus.fan}`;
+
+            heatElement.textContent = `Calefacción: ${actuatorStatus.heat}`;
+            heatElement.className = `indicator status-${actuatorStatus.heat}`;
+            
+            const modeText = operatingMode === 'auto' ? " (Control Automático)" : " (Control Manual)";
+            fanElement.title = `Estado: ${actuatorStatus.fan}${modeText}`;
+            heatElement.title = `Estado: ${actuatorStatus.heat}${modeText}`;
+        }
+
+        // ---------------------------------------------------
+        // INICIO
+        // ---------------------------------------------------
+        window.onload = function() {
+            initializeSensors();
+            setOperatingMode('auto'); 
+        };
+        
+    </script>
+</body>
+</html>
